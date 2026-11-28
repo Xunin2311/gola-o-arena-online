@@ -1,36 +1,47 @@
-# Golaço Arena — modo online (protótipo)
+# Golaço Arena — modo online e artilheiros
 
-Esta versão acrescenta salas por código de 6 caracteres e busca automática 1 contra 1. Cada pessoa escolhe seu time na tela inicial e depois seleciona Jogar online. O primeiro jogador/sala define duração e é o anfitrião da simulação. Cada jogador tem seus próprios controles de teclado ou toque. No fim, retorne ao menu para iniciar outra partida.
+## Como jogar
 
-## Requisitos
+O botão Jogar online abre o lobby. Cada pessoa informa um apelido e escolhe 1 contra 1 ou 4 contra 4. O criador de uma sala pode compartilhar seu código ou entrar na busca automática. No 4v4 são 8 pessoas: a ordem de entrada alterna entre os dois times. Cada pessoa controla um jogador de linha fixo; os goleiros continuam sendo controlados pela CPU. Os dois primeiros jogadores definem os times. Quem cria define duração da partida. Se alguém se desconectar, todos precisam voltar ao menu.
 
-- Node.js 20.19+ (ou versão 22.12+), npm e um servidor acessível por HTTPS com suporte a WebSocket.
-- O frontend e o servidor WebSocket precisam estar no MESMO domínio, por exemplo https://seu-site.exemplo/ e wss://seu-site.exemplo/online.
-- Um serviço apenas de arquivos estáticos, como um upload simples no Netlify, não executa o servidor deste modo.
+No 4v4, o botão de passe passa a bola, mas não troca o atleta controlado. No 1v1, continua a troca existente. No menu, Ranking de artilheiros mostra os gols de jogadores online. Gols da CPU e gols contra não somam. Quem realizou o último toque controlado válido recebe o gol. Não há login: apelidos iguais compartilham pontuação e qualquer pessoa pode usar qualquer apelido.
 
-## Rodar
+## Rodar localmente
 
-```sh
+Node.js 20.19+ ou 22.12+, npm:
+
+```
 npm ci --include=dev
 npm run build
 npm start
 ```
 
-Acesse http://localhost:3000 em dois navegadores. O servidor aceita a variável PORT. A rede precisa permitir WebSockets.
+O serviço escuta PORT ou 3000. O frontend e WebSocket precisam estar no mesmo domínio. O servidor em tempo real é necessário; o envio de arquivos estáticos do Netlify não o executa.
 
-## Publicação em serviço Node (exemplo: Render)
+## Atualizar um site existente no Render
 
-1. Coloque o conteúdo descompactado em um repositório Git, sem node_modules nem arquivos secretos.
-2. No Render, crie um Web Service a partir do repositório. Confirme se o plano disponível é gratuito para sua conta.
-3. Build command: `npm ci --include=dev && npm run build`
-4. Start command: `npm start`
-5. Abra o endereço HTTPS do serviço e teste com duas pessoas. Para um domínio próprio, conecte-o nas configurações do serviço e configure o DNS conforme as instruções da plataforma.
+1. Descompacte o ZIP. Na pasta golaco-arena estão package.json, package-lock.json, index.html, src/ e server/.
+2. No repositório GitHub conectado ao Render, use Add file > Upload files e envie TODOS os conteúdos da pasta, mantendo src/ e server/ na raiz do repositório; aceite substituir arquivos existentes e faça Commit changes. Não envie o ZIP fechado nem coloque a pasta golaco-arena como um subdiretório adicional.
+3. No serviço Render, confirme build `npm ci --include=dev && npm run build`, start `npm start`, e NODE_VERSION=22. O deploy deve começar automaticamente se auto deploy estiver habilitado; caso contrário escolha Manual Deploy para a versão mais recente.
+4. Espere status Live e abra o mesmo endereço. Atualize a página em todos os aparelhos.
 
-## Limitações importantes
+## Salvar o ranking após reinícios
 
-- Implementação inicial para testes, sem contas, ranking, moderação, reconexão ou proteção contra trapaças.
-- A partida é simulada no navegador do anfitrião: fechar a aba, perder conexão ou deixar o navegador suspender a aba interrompe ou prejudica a partida; pode haver atraso visual para o convidado.
-- Salas e fila ficam somente na memória de uma única instância. Reiniciar o servidor apaga tudo; múltiplas instâncias precisam de coordenação compartilhada.
-- Se alguém se desconectar, é preciso voltar ao menu e formar outra sala. A revanche não é sincronizada.
-- Em hospedagens gratuitas, serviço pode adormecer ou apresentar limites; confirme as condições atuais da plataforma.
-- Para uso público em escala é necessário reforçar validação, limites de conexão e tráfego, autenticação, proteção contra abuso e realizar testes reais em diferentes redes e aparelhos.
+SEM banco de dados configurado, a tabela usa memória temporária e se apaga ao reiniciar o serviço. A tabela mostra esse estado explicitamente. Pontos temporários não são automaticamente transferidos para um banco quando o banco for conectado.
+
+Para persistência, configure um banco PostgreSQL e defina DATABASE_URL no serviço web, sem compartilhar a URL (ela inclui a senha). Exemplo no Render:
+
+1. No painel do Render, crie New > Postgres. Selecione a mesma região do Web Service. Confira o plano e as condições antes de criar.
+2. Quando estiver pronto, copie a Internal Database URL nas informações do banco.
+3. Abra seu Web Service > Environment; adicione DATABASE_URL = a URL interna e salve/reimplante. NÃO publique a URL no GitHub nem envie-a no chat.
+4. Aguarde o deploy; em Ranking deve aparecer 'Tabela salva no banco de dados'. O servidor cria a tabela automaticamente, então a conta precisa ter permissão para criar tabelas.
+5. O banco gratuito do Render expira após 30 dias: após expiração há período limitado para migrar/contratar plano, depois dados são apagados. Consulte https://render.com/docs/free para condições atuais. Um banco gratuito de outro provedor pode exigir SSL e ter suas próprias condições.
+
+## Limitações / segurança
+
+- Protótipo testado com 8 navegadores locais, não foi validado em oito dispositivos/remotamente; pode haver atraso no 4v4.
+- A simulação acontece no navegador do anfitrião; se fechar, suspender ou perder conexão, a partida é encerrada/prejudicada. Sem reconexão.
+- Sem contas ou autenticação e sem proteção contra falsificação de placar, bots ou trapaças. Não usar o ranking para premiações.
+- Fila e salas usam a memória de uma única instância; reinícios e múltiplas instâncias não compartilham salas.
+- Na versão temporária, qualquer reinício apaga ranking. Postgres mantém os dados entre reinícios mas depende da disponibilidade e das regras do plano.
+- Para uso público em escala, implementar validação no servidor, limitação de tráfego, segurança, backups e testes de carga.

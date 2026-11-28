@@ -120,6 +120,24 @@ export class Game {
   private hudAt = 0;
   /** Online: o visitante só desenha estados enviados pelo anfitrião. */
   onlineGuest = false;
+  onlineFourPlayers = false;
+  onlineLocalSlot = 0;
+  onlineSlotsInput: ((slot: number) => TeamInput) | null = null;
+  onOnlineGoal: ((slot: number) => void) | null = null;
+  private lastOnlineTouch: {playerId:number; slot:number} | null = null;
+  private multiPrev: TeamInput[] = Array.from({length:8}, () => emptyInput());
+
+  private playerForSlot(slot: number): Player | null {
+    const id = (slot % 2) * 5 + 1 + Math.floor(slot / 2);
+    return this.players.find(p => p.id === id) ?? null;
+  }
+  private noteOnlineTouch(p: Player) {
+    if (!this.onOnlineGoal) return;
+    const slot = this.onlineFourPlayers
+      ? Array.from({length:8}, (_,i)=>i).find(i => this.playerForSlot(i) === p)
+      : (this.controlled[p.team] === p ? p.team : undefined);
+    this.lastOnlineTouch = slot === undefined ? null : {playerId:p.id,slot};
+  }
   private rainTimer = 0;
 
   constructor(
@@ -247,6 +265,7 @@ export class Game {
     const byId = (id: number | null) => this.players.find(p => p.id === id) ?? null;
     Object.assign(this.ball, s.ball, {owner:byId(s.ball.owner),lastTouch:byId(s.ball.lastTouch),passTarget:byId(s.ball.passTarget)});
     this.controlled = [byId(s.controlled?.[0]),byId(s.controlled?.[1])];
+    if (this.onlineFourPlayers) this.controlled[this.onlineLocalSlot % 2 as Team] = this.playerForSlot(this.onlineLocalSlot);
     this.scorer = byId(s.scorer);
     for (const key of ['particles','score','phase','phaseTimer','clock','half','htDone','firstKick','kickoffTeam','kickoffPending','paused','chaserId','lastScoring','ownGoal','shake','flash','time','banner','sub','stats'] as const) {
       if (s[key] !== undefined) (this as any)[key] = s[key];
@@ -262,7 +281,7 @@ export class Game {
   }
 
   isControlled(p: Player): boolean {
-    return this.isHuman(p.team) && this.controlled[p.team] === p;
+    return this.onlineFourPlayers ? Array.from({length:8},(_,i)=>this.playerForSlot(i)).includes(p) : this.isHuman(p.team) && this.controlled[p.team] === p;
   }
 
   params(team: Team): AIParams {
@@ -517,6 +536,20 @@ export class Game {
   // ───────────────────────── controle humano ─────────────────────────
 
   private humanControl(dt: number) {
+    if (this.onlineFourPlayers && this.onlineSlotsInput) {
+      for (let slot = 0; slot < 8; slot++) {
+        const me = this.playerForSlot(slot);
+        if (!me) continue;
+        const inp = this.onlineSlotsInput(slot);
+        // O anfitrião envia seu controle em coordenadas da própria tela; demais já chegam girados.
+        if (slot === 0 && this.renderer.portrait) {const x=inp.x; inp.x=-inp.y; inp.y=x;}
+        this.controlHuman(me, inp, this.multiPrev[slot], dt);
+        this.multiPrev[slot] = {...inp};
+      }
+      this.controlled[0] = this.playerForSlot(this.onlineLocalSlot % 2 === 0 ? this.onlineLocalSlot : 0);
+      this.controlled[1] = this.playerForSlot(this.onlineLocalSlot % 2 === 1 ? this.onlineLocalSlot : 1);
+      return;
+    }
     for (const t of [0, 1] as Team[]) {
       if (!this.isHuman(t)) continue;
       const inp = this.input.get(t, this.cfg.mode);
@@ -614,7 +647,7 @@ export class Game {
 
     if (inp.pass && !prev.pass) {
       if (hasBall) this.humanPass(me, inp);
-      else this.switchPlayer(me.team);
+      else if (!this.onlineFourPlayers) this.switchPlayer(me.team);
     }
   }
 
@@ -710,7 +743,7 @@ export class Game {
     this.lastPassAt = this.time;
     b.passTarget = t;
     b.passTimer = d / speed + 0.8;
-    if (this.isHuman(p.team) && t.role !== "GK") {
+    if (!this.onlineFourPlayers && this.isHuman(p.team) && t.role !== "GK") {
       this.controlled[p.team] = t;
       this.lock[p.team] = 0.5;
     }
@@ -782,6 +815,7 @@ export class Game {
     b.vx = c * speed + p.vx * 0.12;
     b.vy = s * speed + p.vy * 0.12;
     b.lastTouch = p;
+    this.noteOnlineTouch(p);
     b.passTarget = null;
     b.shotTeam = -1;
     b.shotOnTarget = false;
@@ -836,13 +870,14 @@ export class Game {
     if (prevTeam !== p.team) this.gainedAt[p.team] = this.time;
     b.owner = p;
     b.lastTouch = p;
+    this.noteOnlineTouch(p);
     b.passTarget = null;
     b.shotTeam = -1;
     b.shotOnTarget = false;
     p.hold = 0;
     p.charge = 0;
     // o jogador assume também o goleiro quando ele pega a bola
-    if (this.isHuman(p.team)) this.controlled[p.team] = p;
+    if (!this.onlineFourPlayers && this.isHuman(p.team)) this.controlled[p.team] = p;
   }
 
   private attemptTackle(tk: Player, o: Player) {
@@ -861,6 +896,7 @@ export class Game {
       const a = Math.atan2(b.y - o.y, b.x - o.x) + (this.rng() - 0.5) * 1.2;
       b.owner = null;
       b.lastTouch = tk;
+      this.noteOnlineTouch(tk);
       b.vx = Math.cos(a) * 250;
       b.vy = Math.sin(a) * 250;
       o.noTouch = 0.35;
@@ -1166,6 +1202,7 @@ export class Game {
       b.vx = Math.cos(a) * 500;
       b.vy = Math.sin(a) * 500;
       b.lastTouch = p;
+    this.noteOnlineTouch(p);
       b.passTarget = null;
       p.noTouch = 0.3;
       this.audio?.tackle();
@@ -1193,6 +1230,7 @@ export class Game {
     b.x = p.x + nx * (p.r + b.r + 1);
     b.y = p.y + ny * (p.r + b.r + 1);
     b.lastTouch = p;
+    this.noteOnlineTouch(p);
     b.passTarget = null;
     b.shotOnTarget = false;
     p.noTouch = 0.12;
@@ -1237,6 +1275,7 @@ export class Game {
       b.x = gk.x + nx * (gk.r + b.r + 1);
       b.y = gk.y + ny * (gk.r + b.r + 1);
       b.lastTouch = gk;
+      this.noteOnlineTouch(gk);
       b.shotTeam = -1;
       b.shotOnTarget = false;
       gk.noTouch = 0.2;
@@ -1256,6 +1295,8 @@ export class Game {
     const lt = b.lastTouch;
     this.scorer = lt && lt.team === scoring ? lt : null;
     this.ownGoal = !!lt && lt.team !== scoring;
+    if (this.scorer && this.lastOnlineTouch?.playerId === this.scorer.id) this.onOnlineGoal?.(this.lastOnlineTouch.slot);
+    this.lastOnlineTouch = null;
     this.lastScoring = scoring;
     b.owner = null;
     this.phase = "goal";

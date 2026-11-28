@@ -21,6 +21,7 @@ import { cn } from "../utils/cn";
 interface Props {
   onStart: (cfg: MatchConfig) => void;
   onOnline: (cfg: MatchConfig) => void;
+  onRanking: () => void;
 }
 
 const DURATIONS = [
@@ -193,7 +194,7 @@ function ControlRow({ label, children }: { label: string; children: React.ReactN
   );
 }
 
-export default function Menu({ onStart, onOnline }: Props) {
+export default function Menu({ onStart, onOnline, onRanking }: Props) {
   const [mode, setMode] = useState<Mode>("1p");
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [duration, setDuration] = useState(180);
@@ -260,6 +261,8 @@ export default function Menu({ onStart, onOnline }: Props) {
               </p>
 
               <button onClick={() => onOnline({mode:"2p", difficulty, duration, teams})} className="w-full rounded-xl bg-emerald-500 px-4 py-3 font-display text-xl font-black uppercase text-white shadow-lg transition hover:bg-emerald-400">🌐 Jogar online</button>
+
+              <button onClick={onRanking} className="w-full rounded-xl border border-yellow-400/40 bg-yellow-400/10 px-4 py-3 font-display text-lg font-bold uppercase text-yellow-300">🏅 Ranking de artilheiros online</button>
 
               <Section title="Modo de jogo">
                 <Segmented<Mode>

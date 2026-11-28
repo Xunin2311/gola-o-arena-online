@@ -109,13 +109,19 @@ export default function Match({ cfg, online, onExit, onRematch }: Props) {
 
   useEffect(() => {
     if (!online) return;
-    online.onMessage = (m) => { if (m.type === "peer_left" || m.type === "disconnected") setNetError("O outro jogador saiu ou a conexão foi perdida."); };
-    if (online.side === 0) input.onlineRemote = () => Date.now() - online.lastInputAt < 500 ? online.remoteInput : {x:0,y:0,sprint:false,shoot:false,pass:false};
+    let goalId = 0;
+    online.onMessage = (m) => { if (m.type === "peer_left" || m.type === "disconnected") setNetError("Um jogador saiu ou a conexão foi perdida."); };
+    if (online.slot === 0 && online.size === 2) input.onlineRemote = () => online.getInput(1);
     const timer = window.setInterval(() => {
       const game = gameRef.current;
       if (!game) return;
-      if (online.side === 0) online.send({type:"snapshot",snapshot:game.onlineSnapshot()});
-      else {
+      game.onlineFourPlayers = online.size === 8;
+      game.onlineLocalSlot = online.slot;
+      if (online.slot === 0) {
+        game.onlineSlotsInput = (slot) => slot === 0 ? input.get(0,"1p") : online.getInput(slot);
+        game.onOnlineGoal = (slot) => online.send({type:"goal",id:++goalId,slot});
+        online.send({type:"snapshot",snapshot:game.onlineSnapshot()});
+      } else {
         game.onlineGuest = true;
         if (online.snapshot) game.applyOnlineSnapshot(online.snapshot);
         const controls = input.get(0,"1p");
@@ -128,8 +134,8 @@ export default function Match({ cfg, online, onExit, onRematch }: Props) {
 
   const [t0, t1] = cfg.teams;
   const two = cfg.mode === "2p";
-  const tag0 = online ? (online.side === 0 ? "Você" : "Adversário") : two ? "Jogador 1" : "Você";
-  const tag1 = online ? (online.side === 1 ? "Você" : "Adversário") : two ? "Jogador 2" : `CPU • ${DIFF_LABEL[cfg.difficulty]}`;
+  const tag0 = online ? (online.side === 0 ? "Seu time" : "Adversários") : two ? "Jogador 1" : "Você";
+  const tag1 = online ? (online.side === 1 ? "Seu time" : "Adversários") : two ? "Jogador 2" : `CPU • ${DIFF_LABEL[cfg.difficulty]}`;
 
   const phase = hud?.phase ?? "ready";
   const showKickoff = hud && (phase === "ready" || (phase === "play" && hud.kickoffPending));
@@ -141,6 +147,7 @@ export default function Match({ cfg, online, onExit, onRematch }: Props) {
 
   return (
     <div className="no-select fixed inset-0 flex flex-col bg-[#06120c]">
+      {online?.size === 8 && <div className="z-30 bg-emerald-900 px-2 py-1 text-center text-xs text-white">Você: {online.names[online.slot]} • {cfg.teams[online.side].lineup[1 + Math.floor(online.slot / 2)].nick} • Time {online.side === 0 ? '1' : '2'}</div>}
       {/* Placar */}
       <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-2 py-1.5 backdrop-blur sm:px-4 sm:py-2">
         <IconButton onClick={online ? onExit : togglePause} label={online ? "Sair da partida" : "Pausar (P)"}>

@@ -1,0 +1,10 @@
+import { useEffect, useState } from 'react';
+type Row={nickname:string;goals:number};
+export default function Ranking({onBack}:{onBack:()=>void}) {
+  const [data,setData]=useState<{entries:Row[];persistent:boolean}|null>(null);
+  const [error,setError]=useState(false);
+  useEffect(()=>{let live=true;fetch('/api/ranking',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{if(live)setData(d);}).catch(()=>{if(live)setError(true);});return()=>{live=false;};},[]);
+  return <div className="fixed inset-0 overflow-y-auto bg-[#06120c] p-4 text-white"><div className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-slate-950 p-6"><p className="text-xs tracking-[.3em] text-emerald-400">GOLAÇO ARENA ONLINE</p><h1 className="mt-2 text-4xl font-black italic uppercase text-yellow-300">Artilheiros</h1><p className="mt-2 text-sm text-white/60">Gols feitos por pessoas em partidas online. Gols contra e gols da CPU não contam.</p>
+    {error?<p className="mt-6 text-red-300">Não foi possível carregar a tabela.</p>:!data?<p className="mt-6">Carregando...</p>:<><p className="mt-3 text-xs text-white/50">{data.persistent?'Tabela salva no banco de dados.':'Tabela temporária: será apagada se o servidor reiniciar.'}</p><div className="mt-5 space-y-2">{data.entries.length===0?<p className="rounded-xl bg-white/5 p-4 text-sm text-white/60">Ainda não há gols registrados. Seja o primeiro!</p>:data.entries.map((r,i)=><div key={r.nickname} className="flex items-center gap-3 rounded-xl bg-white/5 px-4 py-3"><b className="w-10 text-yellow-300">#{i+1}</b><span className="min-w-0 flex-1 truncate font-bold">{r.nickname}</span><span className="font-black">{r.goals} ⚽</span></div>)}</div></>}
+    <p className="mt-5 text-xs text-white/40">Sem contas ou senha: pessoas com o mesmo apelido compartilham a pontuação. Este ranking ainda não possui proteção contra trapaças.</p><button onClick={onBack} className="mt-5 w-full rounded-xl bg-white/10 p-3 font-bold">← Voltar</button></div></div>;
+}
