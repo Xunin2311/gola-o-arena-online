@@ -57,7 +57,8 @@ function join(r,ws){
 wss.on('connection',ws=>{
  ws.on('error',()=>{});ws.on('message',raw=>{
    let m;try{m=JSON.parse(raw.toString());}catch{return;}if(!m||typeof m.type!=='string')return;
-   if(['create','join','queue'].includes(m.type)&&!ws.room){
+   if(m.type==='ping' && typeof m.at==='number') {send(ws,{type:'pong',at:m.at});
+   } else if(['create','join','queue'].includes(m.type)&&!ws.room){
      const nickname=typeof m.nickname==='string'?m.nickname.trim().replace(/\s+/g,' '):'';
      if(nickname.length<2||nickname.length>20||/[<>\x00-\x1f]/.test(nickname)||!m.cfg?.teams?.[0])return send(ws,{type:'error',message:'Informe um apelido válido de 2 a 20 caracteres.'});
      ws.nickname=nickname;ws.cfg=m.cfg;
@@ -66,7 +67,7 @@ wss.on('connection',ws=>{
      if(m.type==='join'){const r=rooms.get(String(m.code||'').toUpperCase());if(!r)return send(ws,{type:'error',message:'Sala não encontrada ou já iniciada.'});join(r,ws);}
      if(m.type==='queue'){let r=queues.get(max);if(!r){r={code:null,max,members:[],started:false,goals:new Set()};queues.set(max,r);}join(r,ws);}
    } else if(m.type==='input'&&ws.room?.started&&ws.slot!==0){send(ws.room.members[0],{type:'input',slot:ws.slot,input:m.input});
-   } else if(m.type==='snapshot'&&ws.room?.started&&ws.slot===0){const packet=JSON.stringify({type:'snapshot',snapshot:m.snapshot});for(const p of ws.room.members.slice(1))if(p.readyState===WebSocket.OPEN&&p.bufferedAmount<65536)p.send(packet);
+   } else if(m.type==='snapshot'&&ws.room?.started&&ws.slot===0){const packet=JSON.stringify({type:'snapshot',snapshot:m.snapshot,sentAt:m.sentAt});for(const p of ws.room.members.slice(1))if(p.readyState===WebSocket.OPEN&&p.bufferedAmount<65536)p.send(packet);
    } else if(m.type==='goal'&&ws.room?.started&&ws.slot===0){
      const r=ws.room, id=m.id, slot=m.slot;
      if(Number.isInteger(id)&&id>0&&id<=1000&&!r.goals.has(id)&&Number.isInteger(slot)&&slot>=0&&slot<r.members.length){

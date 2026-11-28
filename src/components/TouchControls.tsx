@@ -27,6 +27,7 @@ function Joystick({ input }: { input: Input }) {
     const dead = k < 0.14;
     input.touch.x = dead ? 0 : nx;
     input.touch.y = dead ? 0 : ny;
+    input.changed();
     setKnob({ x: nx * max, y: ny * max });
   };
 
@@ -35,6 +36,7 @@ function Joystick({ input }: { input: Input }) {
     pid.current = null;
     input.touch.x = 0;
     input.touch.y = 0;
+    input.changed();
     setKnob({ x: 0, y: 0 });
   };
 
@@ -79,6 +81,7 @@ function ActionButton({
   const [down, setDown] = useState(false);
   const set = (v: boolean) => {
     input.touch[field] = v;
+    input.changed();
     setDown(v);
   };
   return (

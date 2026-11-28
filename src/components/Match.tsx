@@ -69,6 +69,7 @@ function IconButton({
 
 export default function Match({ cfg, online, onExit, onRematch }: Props) {
   const [netError, setNetError] = useState("");
+  const [networkPing, setNetworkPing] = useState<number | null>(null);
   const [hud, setHud] = useState<Hud | null>(null);
   const [muted, setMuted] = useState(audio.muted);
   const gameRef = useRef<Game | null>(null);
@@ -110,24 +111,32 @@ export default function Match({ cfg, online, onExit, onRematch }: Props) {
   useEffect(() => {
     if (!online) return;
     let goalId = 0;
-    online.onMessage = (m) => { if (m.type === "peer_left" || m.type === "disconnected") setNetError("Um jogador saiu ou a conexão foi perdida."); };
+    online.onMessage = (m) => {
+      if (m.type === "peer_left" || m.type === "disconnected") setNetError("Um jogador saiu ou a conexão foi perdida.");
+      if (m.type === "pong") setNetworkPing(online.pingMs);
+    };
     if (online.slot === 0 && online.size === 2) input.onlineRemote = () => online.getInput(1);
-    const timer = window.setInterval(() => {
+    const sendInput = () => {
       const game = gameRef.current;
-      if (!game) return;
-      game.onlineFourPlayers = online.size === 8;
-      game.onlineLocalSlot = online.slot;
-      if (online.slot === 0) {
-        game.onlineSlotsInput = (slot) => slot === 0 ? input.get(0,"1p") : online.getInput(slot);
-        game.onOnlineGoal = (slot) => online.send({type:"goal",id:++goalId,slot});
+      if (!game || online.slot === 0 || online.socket.bufferedAmount > 32768) return;
+      const controls=input.get(0,"1p");
+      if (game.isPortrait()) {const x=controls.x;controls.x=-controls.y;controls.y=x;}
+      online.send({type:"input",input:controls});
+    };
+    // Envia mudanças no momento do toque ou tecla; o intervalo serve como segurança.
+    if (online.slot !== 0) input.onChange = sendInput;
+    const timer=window.setInterval(() => {
+      const game=gameRef.current;
+      if(!game) return;
+      if(online.slot===0) {
+        game.onlineSlotsInput=(slot)=>slot===0?input.get(0,"1p"):online.getInput(slot);
+        game.onOnlineGoal=(slot)=>online.send({type:"goal",id:++goalId,slot});
         online.sendSnapshot(game.onlineSnapshot());
-      } else {
-        const controls = input.get(0,"1p");
-        if (game.isPortrait()) { const x=controls.x; controls.x=-controls.y; controls.y=x; }
-        online.send({type:"input", input:controls});
-      }
-    }, 33);
-    return () => {window.clearInterval(timer); input.onlineRemote=null; online.onMessage=null;};
+      } else sendInput();
+    },33);
+    const ping=()=>online.send({type:"ping",at:performance.now()});
+    ping();const pingTimer=window.setInterval(ping,2000);
+    return ()=>{window.clearInterval(timer);window.clearInterval(pingTimer);input.onlineRemote=null;input.onChange=null;online.onMessage=null;};
   }, [online,input]);
 
   const [t0, t1] = cfg.teams;
@@ -146,6 +155,7 @@ export default function Match({ cfg, online, onExit, onRematch }: Props) {
   return (
     <div className="no-select fixed inset-0 flex flex-col bg-[#06120c]">
       {online?.size === 8 && <div className="z-30 bg-emerald-900 px-2 py-1 text-center text-xs text-white">Você: {online.names[online.slot]} • {cfg.teams[online.side].lineup[1 + Math.floor(online.slot / 2)].nick} • Time {online.side === 0 ? '1' : '2'}</div>}
+      {online && <div className="z-30 bg-black/70 px-2 py-1 text-center text-[10px] text-white/60" title="Tempo de ida e volta entre seu dispositivo e o servidor. Não inclui todo o caminho até o anfitrião.">Conexão ao servidor: {networkPing === null ? "medindo..." : `${networkPing} ms`}</div>}
       {/* Placar */}
       <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-black/60 px-2 py-1.5 backdrop-blur sm:px-4 sm:py-2">
         <IconButton onClick={online ? onExit : togglePause} label={online ? "Sair da partida" : "Pausar (P)"}>

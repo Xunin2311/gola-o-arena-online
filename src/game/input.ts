@@ -69,6 +69,8 @@ export class Input {
   touch: TeamInput = emptyInput();
   /** chamado em cada tecla pressionada (sem repetição) — usado para pausa / mute */
   onKey: ((code: string) => void) | null = null;
+  onChange: (() => void) | null = null;
+  changed() { this.onChange?.(); }
   private attached = false;
 
   private down = (e: KeyboardEvent) => {
@@ -76,13 +78,17 @@ export class Input {
     if (!e.repeat) {
       this.keys.add(e.code);
       this.onKey?.(e.code);
+      this.changed();
     }
   };
   private up = (e: KeyboardEvent) => {
     this.keys.delete(e.code);
+    this.changed();
   };
   private blur = () => {
     this.keys.clear();
+    this.touch = emptyInput();
+    this.changed();
   };
 
   attach() {
