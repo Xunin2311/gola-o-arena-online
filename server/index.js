@@ -66,7 +66,7 @@ wss.on('connection',ws=>{
      if(m.type==='join'){const r=rooms.get(String(m.code||'').toUpperCase());if(!r)return send(ws,{type:'error',message:'Sala não encontrada ou já iniciada.'});join(r,ws);}
      if(m.type==='queue'){let r=queues.get(max);if(!r){r={code:null,max,members:[],started:false,goals:new Set()};queues.set(max,r);}join(r,ws);}
    } else if(m.type==='input'&&ws.room?.started&&ws.slot!==0){send(ws.room.members[0],{type:'input',slot:ws.slot,input:m.input});
-   } else if(m.type==='snapshot'&&ws.room?.started&&ws.slot===0){for(const p of ws.room.members.slice(1))send(p,{type:'snapshot',snapshot:m.snapshot});
+   } else if(m.type==='snapshot'&&ws.room?.started&&ws.slot===0){const packet=JSON.stringify({type:'snapshot',snapshot:m.snapshot});for(const p of ws.room.members.slice(1))if(p.readyState===WebSocket.OPEN&&p.bufferedAmount<65536)p.send(packet);
    } else if(m.type==='goal'&&ws.room?.started&&ws.slot===0){
      const r=ws.room, id=m.id, slot=m.slot;
      if(Number.isInteger(id)&&id>0&&id<=1000&&!r.goals.has(id)&&Number.isInteger(slot)&&slot>=0&&slot<r.members.length){

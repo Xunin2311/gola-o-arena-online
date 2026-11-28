@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Game } from "../game/game";
+import type { OnlineConnection } from "../online/connection";
 import type { Input } from "../game/input";
 import type { AudioFx } from "../game/audio";
 import type { Hud, MatchConfig } from "../game/types";
@@ -7,6 +8,7 @@ import { H, W } from "../game/constants";
 
 interface Props {
   cfg: MatchConfig;
+  online?: OnlineConnection;
   input: Input;
   audio: AudioFx | null;
   /** fundo decorativo (menu): resolução reduzida */
@@ -15,7 +17,7 @@ interface Props {
   gameRef?: { current: Game | null };
 }
 
-export default function GameCanvas({ cfg, input, audio, cover, onHud, gameRef }: Props) {
+export default function GameCanvas({ cfg, input, audio, cover, onHud, gameRef, online }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const hudCb = useRef(onHud);
   hudCb.current = onHud;
@@ -28,6 +30,14 @@ export default function GameCanvas({ cfg, input, audio, cover, onHud, gameRef }:
     el.appendChild(canvas);
 
     const game = new Game(canvas, cfg, input, audio, (h) => hudCb.current?.(h));
+    if (online) {
+      game.onlineFourPlayers = online.size === 8;
+      game.onlineLocalSlot = online.slot;
+      if (online.slot !== 0) {
+        game.onlineGuest = true;
+        game.onlineSample = now => online.snapshots.sample(now);
+      }
+    }
     if (gameRef) gameRef.current = game;
     // gancho de depuração/testes: só existe com ?debug na URL
     if (/[?&]debug/.test(window.location.search)) (window as unknown as { __game?: Game }).__game = game;
@@ -68,7 +78,7 @@ export default function GameCanvas({ cfg, input, audio, cover, onHud, gameRef }:
       canvas.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cfg, cover]);
+  }, [cfg, cover, online]);
 
   return <div ref={wrap} className="absolute inset-0 overflow-hidden" />;
 }

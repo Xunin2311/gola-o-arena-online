@@ -120,15 +120,13 @@ export default function Match({ cfg, online, onExit, onRematch }: Props) {
       if (online.slot === 0) {
         game.onlineSlotsInput = (slot) => slot === 0 ? input.get(0,"1p") : online.getInput(slot);
         game.onOnlineGoal = (slot) => online.send({type:"goal",id:++goalId,slot});
-        online.send({type:"snapshot",snapshot:game.onlineSnapshot()});
+        online.sendSnapshot(game.onlineSnapshot());
       } else {
-        game.onlineGuest = true;
-        if (online.snapshot) game.applyOnlineSnapshot(online.snapshot);
         const controls = input.get(0,"1p");
         if (game.isPortrait()) { const x=controls.x; controls.x=-controls.y; controls.y=x; }
         online.send({type:"input", input:controls});
       }
-    }, 50);
+    }, 33);
     return () => {window.clearInterval(timer); input.onlineRemote=null; online.onMessage=null;};
   }, [online,input]);
 
@@ -201,7 +199,7 @@ export default function Match({ cfg, online, onExit, onRematch }: Props) {
 
       {/* Campo */}
       <main className="relative min-h-0 flex-1">
-        <GameCanvas cfg={cfg} input={input} audio={audio} onHud={setHud} gameRef={gameRef} />
+        <GameCanvas cfg={cfg} input={input} audio={audio} onHud={setHud} gameRef={gameRef} online={online} />
 
         {/* Saída de bola */}
         {showKickoff && (

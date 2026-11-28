@@ -120,6 +120,7 @@ export class Game {
   private hudAt = 0;
   /** Online: o visitante só desenha estados enviados pelo anfitrião. */
   onlineGuest = false;
+  onlineSample: ((now:number) => any) | null = null;
   onlineFourPlayers = false;
   onlineLocalSlot = 0;
   onlineSlotsInput: ((slot: number) => TeamInput) | null = null;
@@ -231,6 +232,10 @@ export class Game {
       }
       if (n >= 12) this.acc = 0;
     }
+    if (this.onlineGuest && this.onlineSample) {
+      const sample = this.onlineSample(now);
+      if (sample) this.applyOnlineSnapshot(sample);
+    }
     this.renderer.draw(this);
     if (now - this.hudAt > 100) {
       this.hudAt = now;
@@ -247,7 +252,9 @@ export class Game {
   onlineSnapshot() {
     const id = (p: Player | null) => p?.id ?? null;
     return {
-      players: this.players,
+      // Só propriedades dinâmicas e visuais: nomes, atributos e IA não precisam
+      // ser transmitidos a cada quadro; já existem na configuração da partida.
+      players: this.players.map(p=>({x:p.x,y:p.y,vx:p.vx,vy:p.vy,face:p.face,runPhase:p.runPhase,slide:p.slide,recover:p.recover,kickAnim:p.kickAnim,charge:p.charge,stamina:p.stamina,exhausted:p.exhausted})),
       ball: {...this.ball, owner:id(this.ball.owner), lastTouch:id(this.ball.lastTouch), passTarget:id(this.ball.passTarget)},
       controlled: this.controlled.map(id), scorer:id(this.scorer),
       particles:this.particles, score:this.score, phase:this.phase, phaseTimer:this.phaseTimer,

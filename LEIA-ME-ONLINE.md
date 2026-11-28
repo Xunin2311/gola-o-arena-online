@@ -45,3 +45,9 @@ Para persistência, configure um banco PostgreSQL e defina DATABASE_URL no servi
 - Fila e salas usam a memória de uma única instância; reinícios e múltiplas instâncias não compartilham salas.
 - Na versão temporária, qualquer reinício apaga ranking. Postgres mantém os dados entre reinícios mas depende da disponibilidade e das regras do plano.
 - Para uso público em escala, implementar validação no servidor, limitação de tráfego, segurança, backups e testes de carga.
+
+## Atualização: melhorias de fluidez para convidados
+
+A versão atual transmite apenas dados de jogador necessários ao desenho, atualiza a rede aproximadamente 30 vezes por segundo e usa interpolação por quadro no navegador do convidado para reduzir saltos visuais. Há um pequeno atraso de suavização (cerca de 70 ms, além da rede); comandos continuam dependendo da ida e volta pela internet e da simulação no anfitrião. Congestionamento, dispositivo lento, distância, Wi-Fi, suspensão de aba ou sobrecarga do servidor ainda podem causar atraso. É importante testar em redes e aparelhos reais.
+
+As melhorias não exigem alterar o esquema do banco nem a variável DATABASE_URL. Após atualizar os arquivos no GitHub, confirme o deploy no mesmo serviço. Atualizar reinicia o serviço: ranking só será preservado se o banco persistente já estiver configurado. As partidas em andamento serão desconectadas.
